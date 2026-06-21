@@ -1,0 +1,11 @@
+{
+  "_comment": "Hand-set card abilities. Applied at load time ON TOP OF the abilities detected from each card's text, so this file always wins. Keys can be a card NAME (e.g. 'Bombazar, Dragon of Destiny') or a card defId (the uid). 'set' replaces a card's whole ability list; 'add' unions abilities in; 'remove' takes abilities out. Edit this file and restart the backend - no rebuild needed. Known abilities: Blocker, DoubleBreaker, TripleBreaker, Slayer, ShieldTrigger, AttackUntapped.",
+  "_examples": {
+    "set": { "Some Card Name": ["Blocker", "DoubleBreaker"] },
+    "add": { "Another Card": ["Slayer"] },
+    "remove": { "A Card Wrongly Flagged": ["Blocker"] }
+  },
+  "set": {},
+  "add": {},
+  "remove": {}
+}

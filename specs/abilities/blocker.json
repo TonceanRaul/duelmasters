@@ -1,0 +1,54 @@
+{
+  "ability": "Blocker",
+  "keyword": "Blocker",
+  "status": "implemented",
+  "trigger": "on_attack_declared",
+  "effect": "When an attack is declared, if the defending player has at least one untapped creature with Blocker, the attack pauses (sets Pending). The defender must either declare one of those creatures as a blocker — it taps and fights the attacker regardless of the original target — or decline to block. If declined, the attack resolves on the original target.",
+  "constraints": [
+    "Blocker must be untapped to be available; tapped Blockers do not pause the attack",
+    "Only the defending player (pending.defenderPlayer) may call DeclareBlocker",
+    "Defender may decline to block by sending an empty BlockerID — attack then hits its original target",
+    "The blocker fights the attacker regardless of the original target (intercepts direct attacks too)",
+    "If no available Blockers exist, the attack resolves immediately without a block step",
+    "Blocker can be granted temporarily via EvtAbilityGranted with an UntilTurn expiry"
+  ],
+  "affects_zones": ["battle"],
+  "backend_changes": {
+    "files_to_modify": [
+      "backend/game/rules.go",
+      "backend/game/reducer.go",
+      "backend/game/card.go"
+    ],
+    "description": "card.go: AbilityBlocker const defined. rules.go: availableBlockers() filters defender's untapped creatures with HasAbility(AbilityBlocker); validateDeclareAttack() calls availableBlockers() — if non-empty, sets Pending and returns without resolving; validateDeclareBlocker() validates BlockerID has AbilityBlocker and is untapped, then calls combatEvents(). reducer.go: EvtBlockerDeclared taps the blocker and sets Pending.BlockerID/Blocked; EvtBattleResolved clears Pending."
+  },
+  "frontend_changes": {
+    "needed": true,
+    "description": "Implemented. In PlayerBoard: canBlock = defending && hasBlocker(c) && !c.tapped → shows Block button on each eligible creature. Board header shows 'Don't block' danger button when defending. midline shows pending attack description."
+  },
+  "test_cases": [
+    {
+      "scenario": "Attacker vs defender with untapped Blocker — attack pauses pending block decision",
+      "expected": "state.pendingAttack is non-null after DeclareAttack",
+      "go_test": "TestBlockerCombatAndShieldBreak"
+    },
+    {
+      "scenario": "Defender blocks with Blocker — lower-power creature destroyed, Pending cleared",
+      "expected": "Loser in graveyard, winner stays in battle, Pending nil",
+      "go_test": "TestBlockerCombatAndShieldBreak"
+    },
+    {
+      "scenario": "Tapped Blocker — attack resolves immediately without block step",
+      "expected": "Pending nil after DeclareAttack",
+      "go_test": null
+    },
+    {
+      "scenario": "Granted Blocker expires after turn ends",
+      "expected": "Blocker ability gone from creature after TurnEnded event advances turn number past UntilTurn",
+      "go_test": "TestGrantedBlockerCanBlockThenExpires"
+    }
+  ],
+  "card_examples": [
+    { "name": "Aqua Guard", "defId": "dm01-24" },
+    { "name": "Ghost Touch", "defId": "dm01-31" }
+  ]
+}

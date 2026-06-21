@@ -1,0 +1,91 @@
+{
+  "ability": "Double Breaker",
+  "keyword": "DoubleBreaker",
+  "status": "defined_not_implemented",
+  "trigger": "on_direct_attack",
+  "effect": "When this creature attacks the opponent player directly (not a creature), it breaks 2 shields instead of 1. Triple Breaker (same file, same logic) breaks 3.",
+  "constraints": [
+    "Only applies when attacking the opponent player directly — TargetID must be empty string",
+    "Does not apply when the attacker is blocked (blocked attacks don't break shields at all)",
+    "Does not apply when attacking a creature (creature combat, not shield break)",
+    "If defender has only 1 shield remaining, only 1 is broken (capped at shields available)",
+    "If defender has 0 shields, the game is won immediately — DoubleBreaker is irrelevant",
+    "TripleBreaker breaks 3 shields under the same rules; if a creature somehow had both, TripleBreaker takes precedence"
+  ],
+  "affects_zones": ["shield", "hand"],
+  "backend_changes": {
+    "files_to_modify": ["backend/game/rules.go"],
+    "description": "In resolveOnTarget() (rules.go ~line 481): the current code emits exactly 1 ShieldBroken event when TargetID is empty and shields > 0. Change it to: (1) look up the attacker card from s.Players[pend.AttackerPl].Battle; (2) compute breakCount = 1, then if attacker.HasAbility(AbilityTripleBreaker) set breakCount=3 else if attacker.HasAbility(AbilityDoubleBreaker) set breakCount=2; (3) cap breakCount at min(breakCount, len(def.Shields)); (4) emit breakCount ShieldBroken events, taking one shield at a time from the front of def.Shields. The defender's state between emitted events is not updated until Apply() runs them, so the Card Analyst spec notes that the spec writer should look at the CURRENT shields slice and take [0], [1], [2] by index from a snapshot — the reducer handles moving each one to hand."
+  },
+  "frontend_changes": {
+    "needed": false,
+    "description": "The ability strings 'DoubleBreaker' and 'TripleBreaker' are already carried on Card and rendered in the CardPreview panel. No new UI interaction is needed — the shield-break animation already plays per ShieldBroken event."
+  },
+  "test_cases": [
+    {
+      "scenario": "DoubleBreaker attacks player with 3 shields — 2 broken, 1 remains",
+      "setup": {
+        "attacker_abilities": ["DoubleBreaker"],
+        "attacker_power": 5000,
+        "defender_shields": 3
+      },
+      "expected": "defender has 2 shields broken (now 1 remaining), game still active, 2 cards added to defender hand",
+      "expected_events": ["ShieldBroken", "ShieldBroken"]
+    },
+    {
+      "scenario": "DoubleBreaker attacks player with 1 shield — only 1 broken (capped)",
+      "setup": {
+        "attacker_abilities": ["DoubleBreaker"],
+        "attacker_power": 5000,
+        "defender_shields": 1
+      },
+      "expected": "exactly 1 shield broken, game not won (player still alive with 0 shields)",
+      "expected_events": ["ShieldBroken"]
+    },
+    {
+      "scenario": "DoubleBreaker attacks player with 0 shields — game won immediately",
+      "setup": {
+        "attacker_abilities": ["DoubleBreaker"],
+        "attacker_power": 5000,
+        "defender_shields": 0
+      },
+      "expected": "GameWon event emitted, status finished",
+      "expected_events": ["GameWon"]
+    },
+    {
+      "scenario": "DoubleBreaker attacks a creature not a player — no shield effect",
+      "setup": {
+        "attacker_abilities": ["DoubleBreaker"],
+        "attacker_power": 5000,
+        "defender_power": 3000,
+        "target_is_creature": true
+      },
+      "expected": "BattleResolved, weaker creature destroyed, shields untouched",
+      "expected_events": ["BattleResolved"]
+    },
+    {
+      "scenario": "TripleBreaker attacks player with 4 shields — 3 broken, 1 remains",
+      "setup": {
+        "attacker_abilities": ["TripleBreaker"],
+        "attacker_power": 9000,
+        "defender_shields": 4
+      },
+      "expected": "3 shields broken, 1 remaining, game active",
+      "expected_events": ["ShieldBroken", "ShieldBroken", "ShieldBroken"]
+    },
+    {
+      "scenario": "TripleBreaker attacks player with 2 shields — only 2 broken (capped)",
+      "setup": {
+        "attacker_abilities": ["TripleBreaker"],
+        "attacker_power": 9000,
+        "defender_shields": 2
+      },
+      "expected": "2 shields broken, 0 remaining, game not won",
+      "expected_events": ["ShieldBroken", "ShieldBroken"]
+    }
+  ],
+  "card_examples": [
+    { "name": "Bolmeteus Steel Dragon", "defId": "dm04-s1" },
+    { "name": "Babelginus, Demonic Dragon", "defId": "dm03-s3" }
+  ]
+}

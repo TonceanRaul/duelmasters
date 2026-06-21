@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AbilitySpec",
+  "description": "Machine-readable spec for a Duel Masters keyword ability. The Card Analyst writes this; the Game Engine, Frontend, and Test agents all read it.",
+  "type": "object",
+  "required": ["ability", "keyword", "status", "trigger", "effect", "constraints", "affects_zones", "backend_changes", "frontend_changes", "test_cases"],
+  "properties": {
+    "ability": {
+      "type": "string",
+      "description": "Human-readable ability name, e.g. 'Double Breaker'"
+    },
+    "keyword": {
+      "type": "string",
+      "description": "Go constant string value from card.go, e.g. 'DoubleBreaker'. Must match an Ability const."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["implemented", "defined_not_implemented", "not_defined"],
+      "description": "Whether this ability already has rules logic in rules.go"
+    },
+    "trigger": {
+      "type": "string",
+      "enum": ["passive", "on_attack_declared", "on_direct_attack", "on_combat_resolution", "on_block_declared", "on_shield_break", "on_play", "on_turn_start"],
+      "description": "When the ability takes effect in the game sequence"
+    },
+    "effect": {
+      "type": "string",
+      "description": "Plain English description of exactly what the ability does"
+    },
+    "constraints": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Edge cases and conditions that limit the effect. Every constraint is a test case waiting to happen."
+    },
+    "affects_zones": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["deck", "hand", "battle", "mana", "shield", "graveyard"] },
+      "description": "Which zones are read or written by this ability"
+    },
+    "backend_changes": {
+      "type": "object",
+      "required": ["files_to_modify", "description"],
+      "properties": {
+        "files_to_modify": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Relative paths from repo root, e.g. ['backend/game/rules.go']"
+        },
+        "description": {
+          "type": "string",
+          "description": "Precise description of what to change and where. Reference exact function names."
+        }
+      }
+    },
+    "frontend_changes": {
+      "type": "object",
+      "required": ["needed", "description"],
+      "properties": {
+        "needed": { "type": "boolean" },
+        "description": { "type": "string" }
+      }
+    },
+    "test_cases": {
+      "type": "array",
+      "description": "Each item becomes one Go test function in engine_test.go",
+      "items": {
+        "type": "object",
+        "required": ["scenario", "expected"],
+        "properties": {
+          "scenario": { "type": "string", "description": "One-line description, becomes the test function name" },
+          "setup": {
+            "type": "object",
+            "description": "State to inject before running the command. Keys match what the Go test helper injects.",
+            "properties": {
+              "attacker_abilities": { "type": "array", "items": { "type": "string" } },
+              "attacker_power": { "type": "integer" },
+              "defender_abilities": { "type": "array", "items": { "type": "string" } },
+              "defender_power": { "type": "integer" },
+              "defender_shields": { "type": "integer" },
+              "target_is_creature": { "type": "boolean" }
+            }
+          },
+          "expected": { "type": "string", "description": "Outcome the test should assert" },
+          "expected_events": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "EventType strings that must appear in the returned events, in order"
+          },
+          "go_test": {
+            "type": ["string", "null"],
+            "description": "Name of an existing Go test that already covers this case, or null if one needs to be written"
+          }
+        }
+      }
+    },
+    "card_examples": {
+      "type": "array",
+      "description": "Real cards from the card database that have this ability",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "defId": { "type": "string" }
+        }
+      }
+    }
+  }
+}

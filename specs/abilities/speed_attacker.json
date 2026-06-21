@@ -1,0 +1,57 @@
+{
+  "ability": "Speed Attacker",
+  "keyword": "SpeedAttacker",
+  "status": "not_defined",
+  "trigger": "passive",
+  "effect": "A creature with Speed Attacker does not have summoning sickness. It can attack the turn it is summoned to the battle zone.",
+  "constraints": [
+    "Speed Attacker removes summoning sickness at the moment the creature enters the battle zone (SummoningSick should be set to false on play)",
+    "Speed Attacker has no effect on the tapped/untapped state — a freshly summoned creature is still untapped and can attack once",
+    "Speed Attacker does not let a creature attack twice in a turn",
+    "Speed Attacker does not affect tapping from mana payment",
+    "If a creature gains Speed Attacker via GrantedAbility after being summoned, this spec does not retroactively remove sickness from that turn (future enhancement)"
+  ],
+  "affects_zones": ["battle"],
+  "backend_changes": {
+    "files_to_modify": ["backend/game/card.go", "backend/game/reducer.go"],
+    "description": "card.go: Add AbilitySpeedAttacker Ability = \"SpeedAttacker\" constant alongside the other Ability consts. reducer.go: In the EvtCreaturePlayed case (~line 57), after appending the card to p.Battle, add: if card.HasAbility(AbilitySpeedAttacker) { p.Battle[len(p.Battle)-1].SummoningSick = false } — or equivalently, set card.SummoningSick = !card.HasAbility(AbilitySpeedAttacker) before appending."
+  },
+  "frontend_changes": {
+    "needed": true,
+    "description": "In PlayerBoard (App.jsx), the canAttack guard is: normalTurn && !c.tapped && !c.summoningSick. Since SummoningSick is set correctly on the server, this guard already works. However, the card should show a 'Speed Attacker' badge or distinct styling to signal to the player it can attack immediately. Add 'speed-attacker' class to the Card component when c.abilities includes 'SpeedAttacker', and add a small yellow lightning icon or label in App.css."
+  },
+  "test_cases": [
+    {
+      "scenario": "Speed Attacker creature can attack the turn it is played",
+      "setup": {
+        "attacker_abilities": ["SpeedAttacker"],
+        "attacker_power": 3000
+      },
+      "expected": "DeclareAttack succeeds immediately after PlayCreature in the same turn (no summoning sickness error)",
+      "expected_events": ["AttackDeclared"]
+    },
+    {
+      "scenario": "Normal creature cannot attack the turn it is played (control case)",
+      "setup": {
+        "attacker_abilities": [],
+        "attacker_power": 3000
+      },
+      "expected": "DeclareAttack fails with 'summoning sickness' error",
+      "expected_events": []
+    },
+    {
+      "scenario": "Speed Attacker creature is still tapped after attacking",
+      "setup": {
+        "attacker_abilities": ["SpeedAttacker"],
+        "attacker_power": 3000,
+        "defender_shields": 3
+      },
+      "expected": "After attack, creature is tapped and cannot attack again in the same turn",
+      "expected_events": ["AttackDeclared", "ShieldBroken"]
+    }
+  ],
+  "card_examples": [
+    { "name": "Billion-Degree Dragon", "defId": "dm01-s2" },
+    { "name": "Lava Walker", "defId": "dm02-11" }
+  ]
+}

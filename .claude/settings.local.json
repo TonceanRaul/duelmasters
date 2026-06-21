@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c ' *)",
+      "Bash(node -e ' *)",
+      "Bash(git -C \"c:/Applications/cursor/duelmasters\" status)"
+    ]
+  }
+}

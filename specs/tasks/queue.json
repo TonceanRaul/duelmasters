@@ -1,0 +1,4 @@
+{
+  "_comment": "Task queue for the Coordinator agent. Add items here to queue work; the Coordinator reads this on each run. Status: pending | in_progress | done | failed.",
+  "tasks": []
+}

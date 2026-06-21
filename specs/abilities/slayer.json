@@ -1,0 +1,83 @@
+{
+  "ability": "Slayer",
+  "keyword": "Slayer",
+  "status": "defined_not_implemented",
+  "trigger": "on_combat_resolution",
+  "effect": "When a Slayer creature battles any opponent creature (whether as attacker or blocker), the opponent creature is always destroyed regardless of power comparison. The Slayer creature itself is still destroyed if the opponent has higher power.",
+  "constraints": [
+    "Slayer only applies in creature-vs-creature combat — not when breaking shields or attacking the player directly",
+    "If both creatures have Slayer, both are destroyed regardless of power",
+    "Slayer overrides the power comparison for the non-Slayer side only — e.g. a 1000-power Slayer vs 9000-power creature: both die (Slayer dies because 9000 > 1000, opponent dies because of Slayer)",
+    "Slayer has no effect when a creature attacks the opponent player directly",
+    "Slayer applies whether the Slayer creature is the attacker or the blocker"
+  ],
+  "affects_zones": ["battle", "graveyard"],
+  "backend_changes": {
+    "files_to_modify": ["backend/game/rules.go"],
+    "description": "In combatEvents() (rules.go ~line 496): after computing attackerSurvive = atk.Power > def.Power and defenderSurvive = def.Power > atk.Power, apply Slayer overrides: if atk.HasAbility(AbilitySlayer) then defenderSurvive = false; if def.HasAbility(AbilitySlayer) then attackerSurvive = false. The rest of the function (building destroyed list, emitting CardMovedToGrave events) stays unchanged."
+  },
+  "frontend_changes": {
+    "needed": false,
+    "description": "The ability string 'Slayer' is already carried on Card and rendered in the CardPreview panel. No new interaction needed."
+  },
+  "test_cases": [
+    {
+      "scenario": "Slayer attacker (1000 power) vs high-power defender (9000) — both destroyed",
+      "setup": {
+        "attacker_abilities": ["Slayer"],
+        "attacker_power": 1000,
+        "defender_power": 9000,
+        "target_is_creature": true
+      },
+      "expected": "both creatures destroyed and moved to graveyard",
+      "expected_events": ["BattleResolved", "CardMovedToGraveyard", "CardMovedToGraveyard"]
+    },
+    {
+      "scenario": "Slayer attacker (9000 power) vs weak defender (1000) — only defender destroyed",
+      "setup": {
+        "attacker_abilities": ["Slayer"],
+        "attacker_power": 9000,
+        "defender_power": 1000,
+        "target_is_creature": true
+      },
+      "expected": "defender destroyed, attacker survives (Slayer redundant when attacker already wins)",
+      "expected_events": ["BattleResolved", "CardMovedToGraveyard"]
+    },
+    {
+      "scenario": "Slayer blocker vs attacker — blocker kills attacker regardless of power",
+      "setup": {
+        "attacker_power": 9000,
+        "defender_abilities": ["Blocker", "Slayer"],
+        "defender_power": 1000
+      },
+      "expected": "attacker destroyed (by Slayer), blocker destroyed (by power), both in graveyard",
+      "expected_events": ["BattleResolved", "CardMovedToGraveyard", "CardMovedToGraveyard"]
+    },
+    {
+      "scenario": "Both creatures have Slayer — both destroyed",
+      "setup": {
+        "attacker_abilities": ["Slayer"],
+        "attacker_power": 5000,
+        "defender_abilities": ["Slayer"],
+        "defender_power": 5000,
+        "target_is_creature": true
+      },
+      "expected": "both destroyed regardless of equal power",
+      "expected_events": ["BattleResolved", "CardMovedToGraveyard", "CardMovedToGraveyard"]
+    },
+    {
+      "scenario": "Slayer attacks player directly — no creature combat, Slayer irrelevant",
+      "setup": {
+        "attacker_abilities": ["Slayer"],
+        "attacker_power": 3000,
+        "defender_shields": 3
+      },
+      "expected": "1 shield broken, game active, no creatures destroyed",
+      "expected_events": ["ShieldBroken"]
+    }
+  ],
+  "card_examples": [
+    { "name": "Onslaughter Triceps", "defId": "dm01-s4" },
+    { "name": "Bazagazeal Dragon", "defId": "dm04-s2" }
+  ]
+}
